@@ -1,0 +1,13 @@
+{
+  // Mostly gray UI with a hint of each project's color.
+  "areas": ["titleBar", "statusBar", "activityBar"],
+  "tint": "muted",
+  "rules": [
+    { "folder": "apps/web",        "color": "blue",       "label": "Web" },
+    { "folder": "apps/admin",      "color": "deepOrange", "label": "Admin" },
+    { "folder": "apps/mobile",     "color": "purple",     "label": "Mobile" },
+    { "folder": "services/api",    "color": "red",        "label": "API" },
+    { "folder": "services/worker", "color": "teal",       "label": "Worker" },
+    { "folder": "packages/*",      "color": "green",      "label": "Packages" }
+  ]
+}
