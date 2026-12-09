@@ -1,12 +1,14 @@
 /**
- * Correspondance entre un chemin de fichier et des règles "dossier -> couleur".
- * Aucune dépendance : les globs sont convertis en expressions régulières.
+ * Matches a file path against "folder -> color" rules.
+ * No dependencies: globs are converted to regular expressions.
  */
 
 export interface Rule {
   folder: string;
   color: string;
   label?: string;
+  /** Overrides the config-level "tint" for this rule. */
+  tint?: number;
 }
 
 interface CompiledRule {
@@ -25,7 +27,7 @@ export function normalizePath(p: string): string {
     .replace(/\/+$/, '');
 }
 
-/** Convertit un glob (`*`, `**`, `?`, `{a,b}`) en RegExp ancrée. */
+/** Converts a glob (`*`, `**`, `?`, `{a,b}`) into an anchored RegExp. */
 export function globToRegExp(glob: string): RegExp {
   const g = normalizePath(glob);
   let re = '';
@@ -33,7 +35,7 @@ export function globToRegExp(glob: string): RegExp {
     const c = g[i];
     if (c === '*') {
       if (g[i + 1] === '*') {
-        // "**/" => zéro ou plusieurs segments ; "**" seul => n'importe quoi
+        // "**/" => zero or more segments; a lone "**" => anything
         if (g[i + 2] === '/') {
           re += '(?:.*/)?';
           i += 2;
@@ -76,17 +78,17 @@ export class Matcher {
   }
 
   /**
-   * Cherche la règle la plus spécifique pour un fichier.
-   * `relativePaths` : chemins du fichier relatifs à la racine (un ou plusieurs candidats,
-   * ex. "apps/web/src/a.ts" et "monWorkspace/apps/web/src/a.ts" en multi-root).
-   * Une règle correspond si l'un des dossiers parents du fichier correspond au motif.
-   * Le dossier correspondant le plus profond gagne ; à égalité, la première règle du fichier.
+   * Finds the most specific rule for a file.
+   * `relativePaths`: the file's paths relative to the root (one or more candidates,
+   * e.g. "apps/web/src/a.ts" and "myWorkspace/apps/web/src/a.ts" in multi-root).
+   * A rule matches if one of the file's parent folders matches its pattern.
+   * The deepest matching folder wins; on a tie, the first rule in the file wins.
    */
   match(relativePaths: string[]): Rule | undefined {
     let best: { depth: number; index: number; rule: Rule } | undefined;
     for (const relPath of relativePaths) {
       const segments = normalizePath(relPath).split('/');
-      segments.pop(); // retire le nom du fichier
+      segments.pop(); // drop the file name
       for (let depth = segments.length; depth >= 1; depth--) {
         const dir = segments.slice(0, depth).join('/');
         for (const c of this.compiled) {

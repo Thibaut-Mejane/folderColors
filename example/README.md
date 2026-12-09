@@ -1,1 +1,1 @@
-# Monorepo d'exemple
+# Example monorepo

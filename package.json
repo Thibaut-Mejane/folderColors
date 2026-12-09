@@ -1,21 +1,62 @@
 {
   "name": "monorepo-folder-colors",
   "displayName": "Monorepo Folder Colors",
-  "description": "Change les couleurs de VS Code (barre de titre, barre d'état, barre d'activité) selon le dossier du fichier actif.",
-  "version": "0.1.0",
+  "description": "Color VS Code's title bar, status bar and activity bar based on the folder of the active file. See at a glance which project of your monorepo you are in.",
+  "version": "0.2.0",
   "publisher": "local",
   "license": "MIT",
-  "engines": { "vscode": "^1.80.0" },
-  "categories": ["Themes", "Other"],
-  "keywords": ["monorepo", "color", "workspace", "titlebar", "statusbar"],
+  "icon": "images/icon.png",
+  "galleryBanner": {
+    "color": "#1f1f1f",
+    "theme": "dark"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Thibaut-Mejane/folderColors.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Thibaut-Mejane/folderColors/issues"
+  },
+  "homepage": "https://github.com/Thibaut-Mejane/folderColors#readme",
+  "engines": {
+    "vscode": "^1.80.0"
+  },
+  "categories": [
+    "Themes",
+    "Other"
+  ],
+  "keywords": [
+    "monorepo",
+    "color",
+    "folder",
+    "workspace",
+    "titlebar",
+    "statusbar",
+    "activitybar",
+    "project"
+  ],
   "main": "./out/extension.js",
-  "activationEvents": ["onStartupFinished"],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
   "contributes": {
     "commands": [
-      { "command": "folderColors.reload", "title": "Folder Colors: Recharger la configuration" },
-      { "command": "folderColors.reset", "title": "Folder Colors: Restaurer les couleurs d'origine" },
-      { "command": "folderColors.openConfig", "title": "Folder Colors: Ouvrir / créer le fichier de configuration" },
-      { "command": "folderColors.toggle", "title": "Folder Colors: Activer / désactiver" }
+      {
+        "command": "folderColors.reload",
+        "title": "Folder Colors: Reload Configuration"
+      },
+      {
+        "command": "folderColors.reset",
+        "title": "Folder Colors: Restore Original Colors"
+      },
+      {
+        "command": "folderColors.openConfig",
+        "title": "Folder Colors: Open or Create Configuration File"
+      },
+      {
+        "command": "folderColors.toggle",
+        "title": "Folder Colors: Toggle On/Off"
+      }
     ],
     "configuration": {
       "title": "Monorepo Folder Colors",
@@ -23,24 +64,42 @@
         "folderColors.enabled": {
           "type": "boolean",
           "default": true,
-          "description": "Active le changement de couleur selon le dossier du fichier actif."
+          "description": "Change the colors based on the folder of the active file."
         },
         "folderColors.configFile": {
           "type": "string",
           "default": ".vscode/folder-colors.json",
-          "description": "Chemin (relatif à la racine du workspace) du fichier JSON de configuration."
+          "description": "Path to the JSON configuration file, relative to the workspace root."
         },
         "folderColors.rules": {
           "type": "array",
           "default": [],
-          "description": "Règles utilisées si le fichier JSON est absent. Même format que la clé \"rules\" du fichier.",
+          "description": "Rules used when the JSON file is missing. Same format as the \"rules\" key of the file.",
           "items": {
             "type": "object",
-            "required": ["folder", "color"],
+            "required": [
+              "folder",
+              "color"
+            ],
             "properties": {
-              "folder": { "type": "string", "description": "Chemin relatif ou glob (ex: apps/web, packages/*-api, **/backend)." },
-              "color": { "type": "string", "description": "Couleur hexadécimale (#RGB ou #RRGGBB)." },
-              "label": { "type": "string", "description": "Nom affiché dans la barre d'état." }
+              "folder": {
+                "type": "string",
+                "description": "Relative path or glob (e.g. apps/web, packages/*-api, **/backend)."
+              },
+              "color": {
+                "type": "string",
+                "description": "Hex color (#RGB or #RRGGBB) or a built-in color name (blue, red, green, purple, orange, teal...)."
+              },
+              "label": {
+                "type": "string",
+                "description": "Name shown in the status bar."
+              },
+              "tint": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 1,
+                "description": "From 0 (VS Code's default gray) to 1 (the pure color). Default: 1."
+              }
             }
           }
         }
@@ -50,12 +109,18 @@
   "scripts": {
     "compile": "tsc -p .",
     "watch": "tsc -watch -p .",
-    "package": "vsce package --allow-missing-repository"
+    "package": "vsce package"
   },
   "devDependencies": {
     "@types/node": "^20.0.0",
     "@types/vscode": "~1.80.0",
     "@vscode/vsce": "^3.0.0",
     "typescript": "^5.4.0"
+  },
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    },
+    "virtualWorkspaces": true
   }
 }

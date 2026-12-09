@@ -1,22 +1,32 @@
 import * as vscode from 'vscode';
 import * as path from 'path';
 import { Matcher, Rule } from './matcher';
-import { Area, DEFAULT_AREAS, MANAGED_KEYS, buildColorCustomizations } from './colors';
+import {
+  AREA_NAMES,
+  AreaName,
+  AreaSpec,
+  BASE_GRAY,
+  DEFAULT_AREAS,
+  MANAGED_KEYS,
+  buildColorCustomizations,
+  resolveColor,
+} from './colors';
 
 const SNAPSHOT_KEY = 'folderColors.originalColors';
-const VALID_AREAS: Area[] = ['titleBar', 'statusBar', 'activityBar', 'tabs', 'panelBorder'];
 
 interface FolderConfig {
   matcher: Matcher;
-  areas: Area[];
+  areas: AreaSpec[];
   whenNoMatch: 'reset' | 'keep';
+  tint: number;
+  colors: Record<string, string>;
   source: string;
 }
 
 let ctx: vscode.ExtensionContext;
 let statusItem: vscode.StatusBarItem;
 let output: vscode.OutputChannel;
-const configs = new Map<string, FolderConfig>(); // clé : uri du dossier de workspace
+const configs = new Map<string, FolderConfig>(); // key: workspace folder uri
 let watchers: vscode.Disposable[] = [];
 let lastAppliedSignature: string | undefined;
 let pending: NodeJS.Timeout | undefined;
@@ -33,11 +43,11 @@ export function activate(context: vscode.ExtensionContext) {
     vscode.commands.registerCommand('folderColors.reload', async () => {
       await loadAll();
       schedule(true);
-      vscode.window.setStatusBarMessage('Folder Colors : configuration rechargée', 2000);
+      vscode.window.setStatusBarMessage('Folder Colors: configuration reloaded', 2000);
     }),
     vscode.commands.registerCommand('folderColors.reset', async () => {
       await restoreOriginal();
-      vscode.window.setStatusBarMessage('Folder Colors : couleurs d\'origine restaurées', 2000);
+      vscode.window.setStatusBarMessage('Folder Colors: original colors restored', 2000);
     }),
     vscode.commands.registerCommand('folderColors.openConfig', openConfig),
     vscode.commands.registerCommand('folderColors.toggle', async () => {
@@ -46,6 +56,8 @@ export function activate(context: vscode.ExtensionContext) {
       await cfg.update('enabled', !enabled, vscode.ConfigurationTarget.Global);
     }),
     vscode.window.onDidChangeActiveTextEditor(() => schedule(false)),
+    // The base gray used by "tint" depends on whether the theme is light or dark.
+    vscode.window.onDidChangeActiveColorTheme(() => schedule(false)),
     vscode.workspace.onDidChangeWorkspaceFolders(async () => {
       await loadAll();
       schedule(true);
@@ -65,13 +77,21 @@ export function activate(context: vscode.ExtensionContext) {
     { dispose: () => watchers.forEach((w) => w.dispose()) }
   );
 
-  loadAll().then(() => schedule(true));
+  log(`Extension activated. Open folders: ${(vscode.workspace.workspaceFolders ?? []).map((f) => f.uri.fsPath).join(', ') || 'none'}`);
+  loadAll().then(() => {
+    if (vscode.workspace.workspaceFolders?.length && configs.size === 0) {
+      statusItem.text = '$(symbol-color) Folder Colors: no config';
+      statusItem.tooltip = `No ${configFileRelPath()} file found at the root of the open folder.\nClick to create it.`;
+      statusItem.show();
+    }
+    schedule(true);
+  });
 }
 
 export function deactivate() {
-  // On laisse volontairement les couleurs en place : les restaurer à chaque fermeture
-  // provoquerait un clignotement et des écritures inutiles dans settings.json.
-  // Utiliser la commande "Folder Colors: Restaurer les couleurs d'origine".
+  // Colors are intentionally left in place: restoring them on every close would cause
+  // flicker and needless writes to settings.json.
+  // Use the "Folder Colors: Restore Original Colors" command instead.
 }
 
 function isEnabled(): boolean {
@@ -83,7 +103,7 @@ function log(msg: string) {
 }
 
 // ---------------------------------------------------------------------------
-// Chargement de la configuration
+// Loading the configuration
 // ---------------------------------------------------------------------------
 
 function configFileRelPath(folder?: vscode.WorkspaceFolder): string {
@@ -120,54 +140,103 @@ async function loadFolder(folder: vscode.WorkspaceFolder) {
     raw = JSON.parse(stripJsonComments(Buffer.from(bytes).toString('utf8')));
   } catch (err: any) {
     if (err?.code !== 'FileNotFound' && !(err instanceof vscode.FileSystemError)) {
-      vscode.window.showWarningMessage(`Folder Colors : impossible de lire ${rel} (${err?.message ?? err})`);
-      log(`Erreur de lecture ${source} : ${err?.message ?? err}`);
+      vscode.window.showWarningMessage(`Folder Colors: could not read ${rel} (${err?.message ?? err})`);
+      log(`Error reading ${source}: ${err?.message ?? err}`);
     }
     const fromSettings = vscode.workspace.getConfiguration('folderColors', folder.uri).get<Rule[]>('rules', []);
     if (!fromSettings.length) {
       configs.delete(key);
-      log(`Aucune configuration pour ${folder.name}`);
+      log(`No configuration for ${folder.name}`);
       return;
     }
     raw = { rules: fromSettings };
-    source = 'réglage folderColors.rules';
+    source = 'folderColors.rules setting';
   }
 
   const rules = normalizeRules(raw?.rules ?? raw);
-  const areas: Area[] = Array.isArray(raw?.areas)
-    ? raw.areas.filter((a: string) => {
-        const ok = VALID_AREAS.includes(a as Area);
-        if (!ok) log(`Zone inconnue ignorée : ${a}`);
-        return ok;
-      })
-    : DEFAULT_AREAS;
+  const areas = Array.isArray(raw?.areas) ? parseAreas(raw.areas) : DEFAULT_AREAS;
   const whenNoMatch = raw?.whenNoMatch === 'keep' ? 'keep' : 'reset';
-  configs.set(key, { matcher: new Matcher(rules), areas, whenNoMatch, source });
-  log(`${folder.name} : ${rules.length} règle(s) chargée(s) depuis ${source}`);
+  const tint = parseTint(raw?.tint, 'tint') ?? 1;
+  const colors = parseUserColors(raw?.colors);
+  configs.set(key, { matcher: new Matcher(rules), areas, whenNoMatch, tint, colors, source });
+  log(`${folder.name}: ${rules.length} rule(s) loaded from ${source}`);
 }
 
-/** Accepte un tableau de règles ou un objet { "dossier": "#couleur" }. */
+/**
+ * Accepts area names and/or objects with a shade, e.g.
+ * ["statusBar", { "area": "titleBar", "shade": -0.2 }].
+ */
+function parseAreas(input: any[]): AreaSpec[] {
+  const list: AreaSpec[] = [];
+  for (const item of input) {
+    const name = typeof item === 'string' ? item : item?.area;
+    if (!AREA_NAMES.includes(name)) {
+      log(`Unknown area ignored: ${JSON.stringify(item)}`);
+      continue;
+    }
+    let shade = 0;
+    if (item && typeof item === 'object' && item.shade !== undefined) {
+      if (typeof item.shade === 'number' && isFinite(item.shade)) {
+        shade = Math.max(-1, Math.min(1, item.shade));
+      } else {
+        log(`Invalid shade ignored for ${name}: ${JSON.stringify(item.shade)} (expected a number between -1 and 1)`);
+      }
+    }
+    list.push({ area: name as AreaName, shade });
+  }
+  return list;
+}
+
+function parseTint(value: any, where: string): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value === 'number' && isFinite(value)) return Math.max(0, Math.min(1, value));
+  log(`Invalid ${where} ignored: ${JSON.stringify(value)} (expected a number between 0 and 1)`);
+  return undefined;
+}
+
+/** The config's own named colors: { "front": "#1e88e5", "back": "teal" }. */
+function parseUserColors(input: any): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!input || typeof input !== 'object' || Array.isArray(input)) return out;
+  for (const [name, value] of Object.entries(input)) {
+    if (typeof value === 'string') out[name] = value;
+    else log(`Invalid color constant ignored: ${name}`);
+  }
+  return out;
+}
+
+const RESERVED_KEYS = ['areas', 'whenNoMatch', 'tint', 'colors', '$schema'];
+
+/** Accepts an array of rules or a { "folder": "#color" } object. */
 function normalizeRules(input: any): Rule[] {
   const list: Rule[] = [];
   if (Array.isArray(input)) {
     for (const r of input) {
       if (r && typeof r.folder === 'string' && typeof r.color === 'string') {
-        list.push({ folder: r.folder, color: r.color, label: typeof r.label === 'string' ? r.label : undefined });
+        list.push({
+          folder: r.folder,
+          color: r.color,
+          label: typeof r.label === 'string' ? r.label : undefined,
+          tint: parseTint(r.tint, `tint for "${r.folder}"`),
+        });
       } else {
-        log(`Règle invalide ignorée : ${JSON.stringify(r)}`);
+        log(`Invalid rule ignored: ${JSON.stringify(r)}`);
       }
     }
   } else if (input && typeof input === 'object') {
     for (const [folder, value] of Object.entries(input)) {
-      if (folder === 'areas' || folder === 'whenNoMatch' || folder === '$schema') continue;
+      if (RESERVED_KEYS.includes(folder)) continue;
       if (typeof value === 'string') list.push({ folder, color: value });
-      else if (value && typeof (value as any).color === 'string') list.push({ folder, color: (value as any).color, label: (value as any).label });
+      else if (value && typeof (value as any).color === 'string') {
+        const v = value as any;
+        list.push({ folder, color: v.color, label: v.label, tint: parseTint(v.tint, `tint for "${folder}"`) });
+      }
     }
   }
   return list;
 }
 
-/** Retire les commentaires // et /* *\/ et les virgules finales, sans toucher aux chaînes. */
+/** Strips // and /* *\/ comments and trailing commas, leaving strings untouched. */
 function stripJsonComments(text: string): string {
   let out = '';
   let inString = false;
@@ -196,7 +265,7 @@ function stripJsonComments(text: string): string {
 }
 
 // ---------------------------------------------------------------------------
-// Application des couleurs
+// Applying the colors
 // ---------------------------------------------------------------------------
 
 function schedule(force: boolean) {
@@ -204,8 +273,14 @@ function schedule(force: boolean) {
   pending = setTimeout(() => {
     pending = undefined;
     if (force) lastAppliedSignature = undefined;
-    update().catch((e) => log(`Erreur : ${e?.message ?? e}`));
+    update().catch((e) => log(`Error: ${e?.message ?? e}`));
   }, 120);
+}
+
+function baseGray(): string {
+  const kind = vscode.window.activeColorTheme.kind;
+  const light = kind === vscode.ColorThemeKind.Light || kind === vscode.ColorThemeKind.HighContrastLight;
+  return light ? BASE_GRAY.light : BASE_GRAY.dark;
 }
 
 async function update() {
@@ -214,15 +289,15 @@ async function update() {
     return;
   }
   const editor = vscode.window.activeTextEditor;
-  if (!editor) return; // panneau Output, page de réglages... on garde l'état courant
+  if (!editor) return; // Output panel, settings page...: keep the current state
   const uri = editor.document.uri;
   if (uri.scheme === 'untitled' || uri.scheme === 'output') return;
 
   const folder = vscode.workspace.getWorkspaceFolder(uri);
-  if (!folder) return; // fichier hors workspace : on garde l'état courant
+  if (!folder) return; // file outside the workspace: keep the current state
   const config = configs.get(folder.uri.toString());
   if (!config) {
-    statusItem.hide();
+    log(`No configuration for ${folder.name} (${configFileRelPath(folder)} not found)`);
     return;
   }
 
@@ -230,6 +305,7 @@ async function update() {
   const candidates = [rel];
   if ((vscode.workspace.workspaceFolders?.length ?? 0) > 1) candidates.push(`${folder.name}/${rel}`);
   const rule = config.matcher.match(candidates);
+  log(`Active file: ${rel} → ${rule ? rule.folder + ' ' + rule.color : 'no rule'}`);
 
   if (!rule) {
     statusItem.hide();
@@ -237,19 +313,25 @@ async function update() {
     return;
   }
 
-  const colors = buildColorCustomizations(rule.color, config.areas);
-  if (!colors) {
-    vscode.window.showWarningMessage(`Folder Colors : couleur invalide "${rule.color}" pour "${rule.folder}" (format attendu #RRGGBB).`);
+  const rgb = resolveColor(rule.color, config.colors);
+  if (!rgb) {
+    vscode.window.showWarningMessage(
+      `Folder Colors: invalid color "${rule.color}" for "${rule.folder}" (expected #RRGGBB, a built-in color name, or a name from "colors").`
+    );
     return;
   }
+  const tint = rule.tint ?? config.tint;
+  const gray = baseGray();
+  const colors = buildColorCustomizations(rgb, config.areas, { tint, baseGray: gray });
   const label = rule.label ?? rule.folder;
   statusItem.text = `$(symbol-color) ${label}`;
-  statusItem.tooltip = `Folder Colors : ${rule.folder} → ${rule.color}\nCliquer pour ouvrir la configuration`;
+  statusItem.tooltip = `Folder Colors: ${rule.folder} → ${rule.color}\nClick to open the configuration`;
   statusItem.show();
-  await apply(colors, `${rule.folder}|${rule.color}|${config.areas.join(',')}`);
+  const areasSig = config.areas.map((a) => `${a.area}${a.shade}`).join(',');
+  await apply(colors, `${rule.folder}|${rgb.join(',')}|${areasSig}|${tint}|${gray}`);
 }
 
-/** Écrit les couleurs dans workbench.colorCustomizations (niveau workspace). */
+/** Writes the colors to workbench.colorCustomizations (workspace level). */
 function apply(colors: Record<string, string> | undefined, signature: string): Promise<void> {
   if (signature === lastAppliedSignature) return writeQueue;
   lastAppliedSignature = signature;
@@ -257,10 +339,10 @@ function apply(colors: Record<string, string> | undefined, signature: string): P
     const wb = vscode.workspace.getConfiguration('workbench');
     const current = { ...(wb.inspect<Record<string, string>>('colorCustomizations')?.workspaceValue ?? {}) };
 
-    // Première écriture : on mémorise les valeurs d'origine des clés qu'on va gérer.
+    // First write: remember the original values of the keys we are going to manage.
     let snapshot = ctx.workspaceState.get<Record<string, string | null>>(SNAPSHOT_KEY);
     if (!snapshot) {
-      if (!colors) return; // rien à restaurer, rien à appliquer
+      if (!colors) return; // nothing to restore, nothing to apply
       snapshot = {};
       for (const k of MANAGED_KEYS) snapshot[k] = k in current ? current[k] : null;
       await ctx.workspaceState.update(SNAPSHOT_KEY, snapshot);
@@ -275,7 +357,7 @@ function apply(colors: Record<string, string> | undefined, signature: string): P
     if (colors) Object.assign(next, colors);
 
     await wb.update('colorCustomizations', Object.keys(next).length ? next : undefined, vscode.ConfigurationTarget.Workspace);
-    log(colors ? `Couleurs appliquées (${signature})` : 'Couleurs d\'origine restaurées');
+    log(colors ? `Colors applied (${signature})` : 'Original colors restored');
   });
   return writeQueue;
 }
@@ -289,22 +371,33 @@ async function restoreOriginal() {
 }
 
 // ---------------------------------------------------------------------------
-// Ouverture / création du fichier de configuration
+// Opening / creating the configuration file
 // ---------------------------------------------------------------------------
 
 const TEMPLATE = `{
-  // Zones colorées : titleBar, statusBar, activityBar, tabs, panelBorder
+  // Areas to color: titleBar, statusBar, activityBar, tabs, panelBorder.
+  // An area can also be an object with a shade, from -1 (darker) to 1 (lighter):
+  //   { "area": "titleBar", "shade": -0.2 }
   "areas": ["titleBar", "statusBar", "activityBar"],
 
-  // Fichier hors de tout dossier listé : "reset" (couleurs d'origine) ou "keep" (garder la dernière)
+  // From 0 (VS Code's default gray) to 1 (the pure color). Try 0.3 for a subtle accent.
+  "tint": 1,
+
+  // File outside every listed folder: "reset" (original colors) or "keep" (keep the last one)
   "whenNoMatch": "reset",
 
-  // "folder" : chemin relatif à la racine du workspace, ou glob (*, **, ?, {a,b})
+  // Your own color names, usable in "color" below.
+  "colors": {
+    "brand": "#1e88e5"
+  },
+
+  // "folder": path relative to the workspace root, or a glob (*, **, ?, {a,b})
+  // "color": #RRGGBB, a built-in name (blue, red, green, purple, orange, teal...) or a name from "colors"
   "rules": [
-    { "folder": "apps/web", "color": "#1e88e5", "label": "Web" },
-    { "folder": "apps/mobile", "color": "#8e24aa", "label": "Mobile" },
-    { "folder": "services/api", "color": "#e53935", "label": "API" },
-    { "folder": "packages/*", "color": "#43a047", "label": "Packages" }
+    { "folder": "apps/web", "color": "brand", "label": "Web" },
+    { "folder": "apps/mobile", "color": "purple", "label": "Mobile" },
+    { "folder": "services/api", "color": "red", "label": "API" },
+    { "folder": "packages/*", "color": "green", "label": "Packages" }
   ]
 }
 `;
@@ -312,12 +405,12 @@ const TEMPLATE = `{
 async function openConfig() {
   const folders = vscode.workspace.workspaceFolders;
   if (!folders?.length) {
-    vscode.window.showInformationMessage('Folder Colors : ouvrez d\'abord un dossier.');
+    vscode.window.showInformationMessage('Folder Colors: open a folder first.');
     return;
   }
   const folder = folders.length === 1
     ? folders[0]
-    : await vscode.window.showWorkspaceFolderPick({ placeHolder: 'Dossier du workspace' });
+    : await vscode.window.showWorkspaceFolderPick({ placeHolder: 'Workspace folder' });
   if (!folder) return;
   const uri = vscode.Uri.joinPath(folder.uri, configFileRelPath(folder));
   try {

@@ -1,77 +1,125 @@
 # Monorepo Folder Colors
 
-Extension VS Code qui change les couleurs de l'IDE (barre de titre, barre d'état, barre d'activité) selon le **dossier du fichier actif**. Pratique dans un monorepo : un coup d'œil suffit pour savoir dans quel projet on se trouve.
+Color VS Code's title bar, status bar and activity bar based on the **folder of the active file**. In a monorepo, one glance tells you which project you are working in.
+
+<!-- Screenshots: add them to images/ and uncomment.
+![Web app in blue, API in red](images/screenshot-strong.png)
+![Subtle accent with "tint": 0.3](images/screenshot-tint.png)
+-->
+
+## Features
+
+- One color per folder, with globs (`apps/*`, `**/backend`) and the most specific rule winning.
+- Built-in color names (`"blue"`, `"teal"`, `"deepOrange"`…) and your own named colors.
+- A `tint` option for a mostly gray UI with a subtle accent instead of a full-color one.
+- A `shade` per area, to make the title bar a bit darker or the activity bar a bit lighter.
+- Only touches the workspace settings: your user settings and theme are left alone, and the original colors can be restored at any time.
 
 ## Installation
 
+From the Marketplace, or from a `.vsix` file:
+
 ```bash
-code --install-extension monorepo-folder-colors-0.1.0.vsix
+code --install-extension monorepo-folder-colors-0.2.0.vsix
 ```
 
-Ou dans VS Code : vue Extensions → menu `…` → **Install from VSIX…**
+Or in VS Code: Extensions view → `…` menu → **Install from VSIX…**
 
 ## Configuration
 
-Créez `.vscode/folder-colors.json` à la racine du monorepo (ou lancez la commande **Folder Colors: Ouvrir / créer le fichier de configuration**, qui génère un modèle) :
+Create `.vscode/folder-colors.json` at the root of your monorepo, or run **Folder Colors: Open or Create Configuration File**, which generates a template:
 
 ```jsonc
 {
-  "areas": ["titleBar", "statusBar", "activityBar"],
+  "areas": [
+    { "area": "titleBar", "shade": -0.15 },
+    "statusBar",
+    "activityBar"
+  ],
+  "tint": 1,
   "whenNoMatch": "reset",
+  "colors": {
+    "brand": "#1e88e5"
+  },
   "rules": [
-    { "folder": "apps/web",     "color": "#1e88e5", "label": "Web" },
-    { "folder": "apps/mobile",  "color": "#8e24aa", "label": "Mobile" },
-    { "folder": "services/api", "color": "#e53935", "label": "API" },
-    { "folder": "packages/*",   "color": "#43a047", "label": "Packages" }
+    { "folder": "apps/web",     "color": "brand",  "label": "Web" },
+    { "folder": "apps/mobile",  "color": "purple", "label": "Mobile" },
+    { "folder": "services/api", "color": "red",    "label": "API", "tint": 0.4 },
+    { "folder": "packages/*",   "color": "green",  "label": "Packages" }
   ]
 }
 ```
 
-| Clé | Rôle |
+| Key | Purpose |
 |---|---|
-| `rules[].folder` | Chemin relatif à la racine du workspace, ou glob : `*` (un segment), `**` (plusieurs segments), `?`, `{a,b}`. |
-| `rules[].color` | Couleur hexadécimale `#RRGGBB` ou `#RGB`. La couleur du texte (blanc ou foncé) est choisie automatiquement pour rester lisible. |
-| `rules[].label` | Optionnel : nom affiché dans la barre d'état (sinon, le chemin). |
-| `areas` | Optionnel : zones à colorer parmi `titleBar`, `statusBar`, `activityBar`, `tabs` (liseré de l'onglet actif), `panelBorder`. Par défaut les trois premières. |
-| `whenNoMatch` | Optionnel : `reset` (défaut) remet les couleurs d'origine quand le fichier n'est dans aucun dossier listé (ex. `package.json` racine) ; `keep` garde la dernière couleur. |
+| `rules[].folder` | Path relative to the workspace root, or a glob: `*` (one segment), `**` (any number of segments), `?`, `{a,b}`. |
+| `rules[].color` | A hex color (`#RRGGBB` or `#RGB`), a [built-in color name](#built-in-colors), or a name defined in `colors`. The text color (white or dark) is picked automatically for readability. |
+| `rules[].label` | Optional: name shown in the status bar (defaults to the folder). |
+| `rules[].tint` | Optional: overrides `tint` for this rule. |
+| `areas` | Optional: areas to color among `titleBar`, `statusBar`, `activityBar`, `tabs` (active tab border), `panelBorder`. Defaults to the first three. Each entry is a name or an object `{ "area": "titleBar", "shade": -0.2 }`. |
+| `areas[].shade` | From `-1` (black) to `1` (white). Makes an area darker (negative) or lighter (positive) than the rule's color, so the parts of the UI stand apart. |
+| `tint` | Optional: from `0` (VS Code's default gray) to `1` (the pure color, default). With `0.2`–`0.4` the UI stays mostly gray with a subtle accent. The gray follows your theme (light or dark). The activity bar badge and active border keep the pure color so the accent stays visible. |
+| `colors` | Optional: your own color names, e.g. `{ "front": "#1e88e5", "back": "teal" }`. They take precedence over built-in names and can refer to them. |
+| `whenNoMatch` | Optional: `reset` (default) restores the original colors when the file is in no listed folder (e.g. the root `package.json`); `keep` keeps the last color. |
 
-Le fichier accepte les commentaires et les virgules finales. Il est rechargé automatiquement à chaque sauvegarde.
+The file accepts comments and trailing commas, and is reloaded automatically on save.
 
-Forme courte acceptée aussi :
+A short form is accepted too:
 
 ```json
-{ "apps/web": "#1e88e5", "apps/mobile": "#8e24aa" }
+{ "apps/web": "blue", "apps/mobile": "#8e24aa" }
 ```
 
-**Règle la plus spécifique gagnante** : avec `apps/web` et `apps/web/legacy`, un fichier de `apps/web/legacy/…` prend la couleur de `apps/web/legacy`. À profondeur égale, la première règle du fichier gagne.
+**The most specific rule wins**: with `apps/web` and `apps/web/legacy`, a file in `apps/web/legacy/…` gets the color of `apps/web/legacy`. At equal depth, the first rule in the file wins.
 
-**Sans fichier JSON**, les règles peuvent aussi être mises dans le réglage `folderColors.rules` (même format que `rules`).
+**Without a JSON file**, rules can also go in the `folderColors.rules` setting (same format as `rules`).
 
-**Multi-root** (`.code-workspace`) : chaque dossier racine lit son propre fichier, et un motif peut aussi commencer par le nom du dossier racine (ex. `front/src`).
+**Multi-root** (`.code-workspace`): each root folder reads its own file, and a pattern can also start with the root folder's name (e.g. `front/src`).
 
-## Commandes
+### Built-in colors
 
-- **Folder Colors: Ouvrir / créer le fichier de configuration** (aussi au clic sur l'étiquette dans la barre d'état)
-- **Folder Colors: Recharger la configuration**
-- **Folder Colors: Restaurer les couleurs d'origine**
-- **Folder Colors: Activer / désactiver** (désactiver restaure les couleurs d'origine)
+| Name | Color | Name | Color |
+|---|---|---|---|
+| `red` | `#e53935` | `lightGreen` | `#7cb342` |
+| `pink` | `#d81b60` | `lime` | `#c0ca33` |
+| `purple` | `#8e24aa` | `yellow` | `#fdd835` |
+| `deepPurple` | `#5e35b1` | `amber` | `#ffb300` |
+| `indigo` | `#3949ab` | `orange` | `#fb8c00` |
+| `blue` | `#1e88e5` | `deepOrange` | `#f4511e` |
+| `lightBlue` | `#039be5` | `brown` | `#6d4c41` |
+| `cyan` | `#00acc1` | `gray` / `grey` | `#757575` |
+| `teal` | `#00897b` | `blueGray` | `#546e7a` |
+| `green` | `#43a047` | | |
 
-## Comment ça marche
+Names are case-insensitive and ignore spaces, dashes and underscores: `deepPurple`, `deep-purple` and `Deep Purple` are the same.
 
-L'extension écrit dans `workbench.colorCustomizations` au niveau **workspace**, c'est-à-dire dans `.vscode/settings.json` (ou dans le `.code-workspace`). Vos réglages utilisateur et votre thème ne sont pas touchés.
+## Commands
 
-- Avant la première écriture, les valeurs déjà présentes pour les clés gérées sont sauvegardées ; la commande *Restaurer* (ou la désactivation) les remet en place. Les autres clés de `colorCustomizations` sont conservées.
-- Les panneaux sans fichier (Output, réglages, terminal) et les fichiers hors workspace ne changent pas la couleur.
-- Les couleurs restent en place à la fermeture de VS Code (pas de clignotement au démarrage).
+- **Folder Colors: Open or Create Configuration File** (also by clicking the label in the status bar)
+- **Folder Colors: Reload Configuration**
+- **Folder Colors: Restore Original Colors**
+- **Folder Colors: Toggle On/Off** (turning it off restores the original colors)
 
-> ⚠️ `.vscode/settings.json` est modifié à chaque changement de dossier. S'il est versionné, ajoutez-le au `.gitignore` ou validez seulement vos autres changements, pour ne pas imposer vos couleurs à l'équipe. Le fichier `folder-colors.json`, lui, peut être partagé.
+## How it works
 
-## Développement
+The extension writes to `workbench.colorCustomizations` at the **workspace** level, that is in `.vscode/settings.json` (or in the `.code-workspace` file). Your user settings and theme are not touched.
+
+- Before the first write, the existing values of the managed keys are saved; the *Restore* command (or turning the extension off) puts them back. Other `colorCustomizations` keys are kept.
+- Panels without a file (Output, settings, terminal) and files outside the workspace do not change the color.
+- Colors stay in place when VS Code closes, so there is no flicker on startup.
+
+> ⚠️ `.vscode/settings.json` is modified each time you switch folders. If it is under version control, add it to `.gitignore` or only commit your other changes, so you don't impose your colors on your team. The `folder-colors.json` file, on the other hand, can be shared.
+
+## Development
 
 ```bash
 npm install
-npm run compile   # compile src/ vers out/
-npm run package   # produit le .vsix
+npm run compile   # compiles src/ into out/
+npm run package   # builds the .vsix
 ```
 
-Pour tester : ouvrir ce dossier dans VS Code et lancer **F5** (Extension Development Host), puis ouvrir le dossier `example/`.
+To try it: open this folder in VS Code and press **F5** (Extension Development Host), then open the `example/` folder.
+
+## License
+
+MIT

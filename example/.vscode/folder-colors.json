@@ -1,16 +1,29 @@
 {
-  // Zones colorées : titleBar, statusBar, activityBar, tabs, panelBorder
-  "areas": ["titleBar", "statusBar", "activityBar"],
+  // Areas to color: titleBar, statusBar, activityBar, tabs, panelBorder.
+  // An object with a shade makes an area darker (-1..0) or lighter (0..1).
+  "areas": [
+    { "area": "titleBar", "shade": -0.15 },
+    "statusBar",
+    "activityBar"
+  ],
 
-  // Fichier hors de tout dossier listé : "reset" (couleurs d'origine) ou "keep" (garder la dernière)
+  // From 0 (VS Code's default gray) to 1 (the pure color).
+  "tint": 1,
+
+  // File outside every listed folder: "reset" (original colors) or "keep" (keep the last one)
   "whenNoMatch": "reset",
 
+  // Your own color names, usable in "color".
+  "colors": {
+    "brand": "#1e88e5"
+  },
+
   "rules": [
-    { "folder": "apps/web",        "color": "#1e88e5", "label": "Web" },
-    { "folder": "apps/admin",      "color": "#f4511e", "label": "Admin" },
-    { "folder": "apps/mobile",     "color": "#8e24aa", "label": "Mobile" },
-    { "folder": "services/api",    "color": "#e53935", "label": "API" },
-    { "folder": "services/worker", "color": "#00897b", "label": "Worker" },
-    { "folder": "packages/*",      "color": "#43a047", "label": "Packages" }
+    { "folder": "apps/web",        "color": "brand",      "label": "Web" },
+    { "folder": "apps/admin",      "color": "deepOrange", "label": "Admin" },
+    { "folder": "apps/mobile",     "color": "purple",     "label": "Mobile" },
+    { "folder": "services/api",    "color": "red",        "label": "API", "tint": 0.35 },
+    { "folder": "services/worker", "color": "teal",       "label": "Worker" },
+    { "folder": "packages/*",      "color": "green",      "label": "Packages" }
   ]
 }
