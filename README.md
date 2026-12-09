@@ -20,7 +20,7 @@ Color VS Code's title bar, status bar and activity bar based on the **folder of 
 From the Marketplace, or from a `.vsix` file:
 
 ```bash
-code --install-extension monorepo-folder-colors-0.2.0.vsix
+code --install-extension monorepo-folder-colors-0.3.0.vsix
 ```
 
 Or in VS Code: Extensions view → `…` menu → **Install from VSIX…**
