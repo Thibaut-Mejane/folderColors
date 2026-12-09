@@ -7,8 +7,10 @@ export interface Rule {
   folder: string;
   color: string;
   label?: string;
-  /** Overrides the config-level "tint" for this rule. */
+  /** Overrides the config-level "tint" for this rule (0 = gray, 1 = pure color). */
   tint?: number;
+  /** Lightness offset for every area of this rule (-1..1), added to each area's own shade. */
+  shade?: number;
 }
 
 interface CompiledRule {

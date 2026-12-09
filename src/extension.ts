@@ -5,9 +5,11 @@ import {
   AREA_NAMES,
   AreaName,
   AreaSpec,
-  BASE_GRAY,
+  BASE_LIGHTNESS,
   DEFAULT_AREAS,
   MANAGED_KEYS,
+  SHADE_CONSTANTS,
+  TINT_CONSTANTS,
   buildColorCustomizations,
   resolveColor,
 } from './colors';
@@ -56,7 +58,7 @@ export function activate(context: vscode.ExtensionContext) {
       await cfg.update('enabled', !enabled, vscode.ConfigurationTarget.Global);
     }),
     vscode.window.onDidChangeActiveTextEditor(() => schedule(false)),
-    // The base gray used by "tint" depends on whether the theme is light or dark.
+    // The gray used by "tint" depends on whether the theme is light or dark.
     vscode.window.onDidChangeActiveColorTheme(() => schedule(false)),
     vscode.workspace.onDidChangeWorkspaceFolders(async () => {
       await loadAll();
@@ -157,6 +159,7 @@ async function loadFolder(folder: vscode.WorkspaceFolder) {
   const areas = Array.isArray(raw?.areas) ? parseAreas(raw.areas) : DEFAULT_AREAS;
   const whenNoMatch = raw?.whenNoMatch === 'keep' ? 'keep' : 'reset';
   const tint = parseTint(raw?.tint, 'tint') ?? 1;
+  if (raw?.shade !== undefined) log('"shade" goes on an area or a rule, not at the top level: ignored');
   const colors = parseUserColors(raw?.colors);
   configs.set(key, { matcher: new Matcher(rules), areas, whenNoMatch, tint, colors, source });
   log(`${folder.name}: ${rules.length} rule(s) loaded from ${source}`);
@@ -164,7 +167,7 @@ async function loadFolder(folder: vscode.WorkspaceFolder) {
 
 /**
  * Accepts area names and/or objects with a shade, e.g.
- * ["statusBar", { "area": "titleBar", "shade": -0.2 }].
+ * ["statusBar", { "area": "titleBar", "shade": "darker" }, { "area": "activityBar", "shade": 0.05 }].
  */
 function parseAreas(input: any[]): AreaSpec[] {
   const list: AreaSpec[] = [];
@@ -174,23 +177,30 @@ function parseAreas(input: any[]): AreaSpec[] {
       log(`Unknown area ignored: ${JSON.stringify(item)}`);
       continue;
     }
-    let shade = 0;
-    if (item && typeof item === 'object' && item.shade !== undefined) {
-      if (typeof item.shade === 'number' && isFinite(item.shade)) {
-        shade = Math.max(-1, Math.min(1, item.shade));
-      } else {
-        log(`Invalid shade ignored for ${name}: ${JSON.stringify(item.shade)} (expected a number between -1 and 1)`);
-      }
-    }
+    const shade = item && typeof item === 'object' ? parseShade(item.shade, `shade for ${name}`) ?? 0 : 0;
     list.push({ area: name as AreaName, shade });
   }
   return list;
 }
 
+/**
+ * Color intensity: a constant from TINT_CONSTANTS ("muted", "subtle", "vivid")
+ * or a number from 0 (gray) to 1 (pure color).
+ */
 function parseTint(value: any, where: string): number | undefined {
   if (value === undefined) return undefined;
-  if (typeof value === 'number' && isFinite(value)) return Math.max(0, Math.min(1, value));
-  log(`Invalid ${where} ignored: ${JSON.stringify(value)} (expected a number between 0 and 1)`);
+  const n = typeof value === 'string' ? TINT_CONSTANTS[value.toLowerCase()] : value;
+  if (typeof n === 'number' && isFinite(n)) return Math.max(0, Math.min(1, n));
+  log(`Invalid ${where} ignored: ${JSON.stringify(value)} (expected ${Object.keys(TINT_CONSTANTS).map((k) => `"${k}"`).join(', ')} or a number between 0 and 1)`);
+  return undefined;
+}
+
+/** Lightness offset: a number from -1 to 1 (0.1 = 10 points lighter), "lighter" or "darker". */
+function parseShade(value: any, where: string): number | undefined {
+  if (value === undefined) return undefined;
+  const n = typeof value === 'string' ? SHADE_CONSTANTS[value.toLowerCase()] : value;
+  if (typeof n === 'number' && isFinite(n)) return Math.max(-1, Math.min(1, n));
+  log(`Invalid ${where} ignored: ${JSON.stringify(value)} (expected ${Object.keys(SHADE_CONSTANTS).map((k) => `"${k}"`).join(', ')} or a number between -1 and 1)`);
   return undefined;
 }
 
@@ -205,7 +215,7 @@ function parseUserColors(input: any): Record<string, string> {
   return out;
 }
 
-const RESERVED_KEYS = ['areas', 'whenNoMatch', 'tint', 'colors', '$schema'];
+const RESERVED_KEYS = ['areas', 'whenNoMatch', 'tint', 'shade', 'colors', '$schema'];
 
 /** Accepts an array of rules or a { "folder": "#color" } object. */
 function normalizeRules(input: any): Rule[] {
@@ -218,6 +228,7 @@ function normalizeRules(input: any): Rule[] {
           color: r.color,
           label: typeof r.label === 'string' ? r.label : undefined,
           tint: parseTint(r.tint, `tint for "${r.folder}"`),
+          shade: parseShade(r.shade, `shade for "${r.folder}"`),
         });
       } else {
         log(`Invalid rule ignored: ${JSON.stringify(r)}`);
@@ -229,7 +240,13 @@ function normalizeRules(input: any): Rule[] {
       if (typeof value === 'string') list.push({ folder, color: value });
       else if (value && typeof (value as any).color === 'string') {
         const v = value as any;
-        list.push({ folder, color: v.color, label: v.label, tint: parseTint(v.tint, `tint for "${folder}"`) });
+        list.push({
+          folder,
+          color: v.color,
+          label: v.label,
+          tint: parseTint(v.tint, `tint for "${folder}"`),
+          shade: parseShade(v.shade, `shade for "${folder}"`),
+        });
       }
     }
   }
@@ -277,10 +294,10 @@ function schedule(force: boolean) {
   }, 120);
 }
 
-function baseGray(): string {
+function baseLightness(): number {
   const kind = vscode.window.activeColorTheme.kind;
   const light = kind === vscode.ColorThemeKind.Light || kind === vscode.ColorThemeKind.HighContrastLight;
-  return light ? BASE_GRAY.light : BASE_GRAY.dark;
+  return light ? BASE_LIGHTNESS.light : BASE_LIGHTNESS.dark;
 }
 
 async function update() {
@@ -321,14 +338,15 @@ async function update() {
     return;
   }
   const tint = rule.tint ?? config.tint;
-  const gray = baseGray();
-  const colors = buildColorCustomizations(rgb, config.areas, { tint, baseGray: gray });
+  const shade = rule.shade ?? 0;
+  const base = baseLightness();
+  const colors = buildColorCustomizations(rgb, config.areas, { tint, shade, baseLightness: base });
   const label = rule.label ?? rule.folder;
   statusItem.text = `$(symbol-color) ${label}`;
   statusItem.tooltip = `Folder Colors: ${rule.folder} → ${rule.color}\nClick to open the configuration`;
   statusItem.show();
   const areasSig = config.areas.map((a) => `${a.area}${a.shade}`).join(',');
-  await apply(colors, `${rule.folder}|${rgb.join(',')}|${areasSig}|${tint}|${gray}`);
+  await apply(colors, `${rule.folder}|${rgb.join(',')}|${areasSig}|${tint}|${shade}|${base}`);
 }
 
 /** Writes the colors to workbench.colorCustomizations (workspace level). */
@@ -376,12 +394,13 @@ async function restoreOriginal() {
 
 const TEMPLATE = `{
   // Areas to color: titleBar, statusBar, activityBar, tabs, panelBorder.
-  // An area can also be an object with a shade, from -1 (darker) to 1 (lighter):
-  //   { "area": "titleBar", "shade": -0.2 }
+  // An area can also be an object with a shade (lightness): "lighter", "darker",
+  // or a number from -1 to 1 (0.1 = 10 points lighter), e.g. { "area": "titleBar", "shade": "darker" }
   "areas": ["titleBar", "statusBar", "activityBar"],
 
-  // From 0 (VS Code's default gray) to 1 (the pure color). Try 0.3 for a subtle accent.
-  "tint": 1,
+  // Color intensity: "muted" (mostly gray with a hint of the color), "subtle", "vivid" (pure color),
+  // or a number from 0 (gray) to 1 (pure color). Can also be set per rule.
+  "tint": "vivid",
 
   // File outside every listed folder: "reset" (original colors) or "keep" (keep the last one)
   "whenNoMatch": "reset",

@@ -58,6 +58,22 @@
         "title": "Folder Colors: Toggle On/Off"
       }
     ],
+    "languages": [
+      {
+        "id": "jsonc",
+        "filenamePatterns": [
+          "**/.vscode/folder-colors.json"
+        ]
+      }
+    ],
+    "jsonValidation": [
+      {
+        "fileMatch": [
+          "**/.vscode/folder-colors.json"
+        ],
+        "url": "./schemas/folder-colors.schema.json"
+      }
+    ],
     "configuration": {
       "title": "Monorepo Folder Colors",
       "properties": {
@@ -95,10 +111,39 @@
                 "description": "Name shown in the status bar."
               },
               "tint": {
-                "type": "number",
-                "minimum": 0,
-                "maximum": 1,
-                "description": "From 0 (VS Code's default gray) to 1 (the pure color). Default: 1."
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "muted",
+                      "subtle",
+                      "vivid"
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1
+                  }
+                ],
+                "description": "Color intensity: \"muted\" (mostly gray), \"subtle\", \"vivid\" (pure color, default), or a number from 0 (gray) to 1."
+              },
+              "shade": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "enum": [
+                      "lighter",
+                      "darker"
+                    ]
+                  },
+                  {
+                    "type": "number",
+                    "minimum": -1,
+                    "maximum": 1
+                  }
+                ],
+                "description": "Lightness offset: \"lighter\", \"darker\", or a number from -1 to 1 (0.1 = 10 points lighter)."
               }
             }
           }

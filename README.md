@@ -3,16 +3,16 @@
 Color VS Code's title bar, status bar and activity bar based on the **folder of the active file**. In a monorepo, one glance tells you which project you are working in.
 
 <!-- Screenshots: add them to images/ and uncomment.
-![Web app in blue, API in red](images/screenshot-strong.png)
-![Subtle accent with "tint": 0.3](images/screenshot-tint.png)
+![Web app in blue, API in red](images/screenshot-vivid.png)
+![Mostly gray UI with "tint": "muted"](images/screenshot-muted.png)
 -->
 
 ## Features
 
 - One color per folder, with globs (`apps/*`, `**/backend`) and the most specific rule winning.
 - Built-in color names (`"blue"`, `"teal"`, `"deepOrange"`…) and your own named colors.
-- A `tint` option for a mostly gray UI with a subtle accent instead of a full-color one.
-- A `shade` per area, to make the title bar a bit darker or the activity bar a bit lighter.
+- A `tint` option (`"muted"`, `"subtle"`, `"vivid"` or a number) for a mostly gray UI with a hint of the color instead of a full-color one.
+- A `shade` (`"lighter"`, `"darker"` or a number) per area or per rule, to make the title bar a bit darker or the activity bar a bit lighter.
 - Only touches the workspace settings: your user settings and theme are left alone, and the original colors can be restored at any time.
 
 ## Installation
@@ -32,11 +32,11 @@ Create `.vscode/folder-colors.json` at the root of your monorepo, or run **Folde
 ```jsonc
 {
   "areas": [
-    { "area": "titleBar", "shade": -0.15 },
+    { "area": "titleBar", "shade": "darker" },
     "statusBar",
-    "activityBar"
+    { "area": "activityBar", "shade": 0.05 }
   ],
-  "tint": 1,
+  "tint": "vivid",
   "whenNoMatch": "reset",
   "colors": {
     "brand": "#1e88e5"
@@ -44,7 +44,7 @@ Create `.vscode/folder-colors.json` at the root of your monorepo, or run **Folde
   "rules": [
     { "folder": "apps/web",     "color": "brand",  "label": "Web" },
     { "folder": "apps/mobile",  "color": "purple", "label": "Mobile" },
-    { "folder": "services/api", "color": "red",    "label": "API", "tint": 0.4 },
+    { "folder": "services/api", "color": "red",    "label": "API", "tint": "muted" },
     { "folder": "packages/*",   "color": "green",  "label": "Packages" }
   ]
 }
@@ -56,13 +56,14 @@ Create `.vscode/folder-colors.json` at the root of your monorepo, or run **Folde
 | `rules[].color` | A hex color (`#RRGGBB` or `#RGB`), a [built-in color name](#built-in-colors), or a name defined in `colors`. The text color (white or dark) is picked automatically for readability. |
 | `rules[].label` | Optional: name shown in the status bar (defaults to the folder). |
 | `rules[].tint` | Optional: overrides `tint` for this rule. |
-| `areas` | Optional: areas to color among `titleBar`, `statusBar`, `activityBar`, `tabs` (active tab border), `panelBorder`. Defaults to the first three. Each entry is a name or an object `{ "area": "titleBar", "shade": -0.2 }`. |
-| `areas[].shade` | From `-1` (black) to `1` (white). Makes an area darker (negative) or lighter (positive) than the rule's color, so the parts of the UI stand apart. |
-| `tint` | Optional: from `0` (VS Code's default gray) to `1` (the pure color, default). With `0.2`–`0.4` the UI stays mostly gray with a subtle accent. The gray follows your theme (light or dark). The activity bar badge and active border keep the pure color so the accent stays visible. |
+| `rules[].shade` | Optional: lightness offset for every area of this rule, added to each area's own `shade`. |
+| `areas` | Optional: areas to color among `titleBar`, `statusBar`, `activityBar`, `tabs` (active tab border), `panelBorder`. Defaults to the first three. Each entry is a name or an object `{ "area": "titleBar", "shade": "darker" }`. |
+| `areas[].shade` | Lightness of the area: `"lighter"` (+10 points), `"darker"` (−10 points), or a number from `-1` to `1` (`0.05` = 5 points lighter). Hue and saturation are kept, so the parts of the UI stand apart while staying in the same color. |
+| `tint` | Optional: color intensity. `"vivid"` (default) is the pure color, `"subtle"` a soft accent, `"muted"` a mostly gray UI with a hint of the color. A number from `0` (gray) to `1` (pure color) works too. The hue is kept; the gray is dark or light depending on your theme. The activity bar badge and active border keep the pure color so the accent stays visible. |
 | `colors` | Optional: your own color names, e.g. `{ "front": "#1e88e5", "back": "teal" }`. They take precedence over built-in names and can refer to them. |
 | `whenNoMatch` | Optional: `reset` (default) restores the original colors when the file is in no listed folder (e.g. the root `package.json`); `keep` keeps the last color. |
 
-The file accepts comments and trailing commas, and is reloaded automatically on save.
+The file accepts comments and trailing commas, and is reloaded automatically on save. VS Code offers autocompletion and validation for it (areas, built-in color names, `tint` and `shade` values), as long as it is at `.vscode/folder-colors.json`.
 
 A short form is accepted too:
 
@@ -92,6 +93,18 @@ A short form is accepted too:
 | `green` | `#43a047` | | |
 
 Names are case-insensitive and ignore spaces, dashes and underscores: `deepPurple`, `deep-purple` and `Deep Purple` are the same.
+
+### Tint and shade
+
+For `#ebeb34` (yellow) on a dark theme:
+
+| Setting | Result |
+|---|---|
+| `"tint": "vivid"` | `#ebeb34` |
+| `"tint": "subtle"` | `#656543` |
+| `"tint": "muted"` | `#4b4b42` |
+| `"tint": "muted"` + `"shade": "lighter"` | `#666659` |
+| `"tint": "muted"` + `"shade": "darker"` | `#30302a` |
 
 ## Commands
 

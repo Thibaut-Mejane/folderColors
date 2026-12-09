@@ -9,7 +9,7 @@ export const AREA_NAMES: AreaName[] = ['titleBar', 'statusBar', 'activityBar', '
 /** An area to color, optionally darker (shade < 0) or lighter (shade > 0) than the rule's color. */
 export interface AreaSpec {
   area: AreaName;
-  shade: number; // -1 (black) .. 0 (unchanged) .. 1 (white)
+  shade: number; // lightness offset: -1 .. 0 (unchanged) .. 1, e.g. 0.1 = 10 points lighter
 }
 
 export const DEFAULT_AREAS: AreaSpec[] = [
@@ -39,6 +39,7 @@ export const MANAGED_KEYS: string[] = [
 
 /**
  * Built-in named colors, usable as a rule's "color" (e.g. "color": "blue").
+ * Keep schemas/folder-colors.schema.json in sync when changing this list.
  * Names are matched case-insensitively, ignoring spaces, dashes and underscores,
  * so "deepPurple", "deep-purple" and "Deep Purple" are the same color.
  */
@@ -65,10 +66,26 @@ export const NAMED_COLORS: Record<string, string> = {
   blueGray: '#546e7a',
 };
 
-/** VS Code's default UI gray, toward which "tint" pulls the colors. */
-export const BASE_GRAY = {
-  dark: '#1f1f1f',
-  light: '#f3f3f3',
+/**
+ * Lightness of the gray that "tint" pulls toward: dark for dark themes, light for light themes.
+ * Tinting keeps the hue, lowers the saturation and moves the lightness toward this value.
+ */
+export const BASE_LIGHTNESS = {
+  dark: 0.25,
+  light: 0.85,
+};
+
+/** Named values accepted by "tint" (color intensity, 0 = gray, 1 = pure color). */
+export const TINT_CONSTANTS: Record<string, number> = {
+  muted: 0.08, // mostly gray with a hint of the color
+  subtle: 0.25, // a clear but soft accent
+  vivid: 1, // the pure color (default)
+};
+
+/** Named values accepted by "shade" (lightness offset, -1..1). */
+export const SHADE_CONSTANTS: Record<string, number> = {
+  darker: -0.1,
+  lighter: 0.1,
 };
 
 export function normalizeColorName(name: string): string {
@@ -120,26 +137,69 @@ function mix(a: RGB, b: RGB, t: number): RGB {
   return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 }
 
-/** Darkens (shade < 0) or lightens (shade > 0) a color. */
+type HSL = [number, number, number]; // h in [0, 360), s and l in [0, 1]
+
+export function rgbToHsl([r, g, b]: RGB): HSL {
+  r /= 255; g /= 255; b /= 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  if (d === 0) return [0, 0, l];
+  const s = d / (1 - Math.abs(2 * l - 1));
+  let h: number;
+  if (max === r) h = ((g - b) / d) % 6;
+  else if (max === g) h = (b - r) / d + 2;
+  else h = (r - g) / d + 4;
+  return [(h * 60 + 360) % 360, s, l];
+}
+
+export function hslToRgb([h, s, l]: HSL): RGB {
+  const c = (1 - Math.abs(2 * l - 1)) * s;
+  const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
+  const m = l - c / 2;
+  const [r, g, b] =
+    h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+  return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+}
+
+const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
+
+/**
+ * Lowers a color's intensity: keeps the hue, scales the saturation by `tint`
+ * and moves the lightness toward `baseLightness`. tint = 1 leaves the color unchanged.
+ */
+export function applyTint(rgb: RGB, tint: number, baseLightness: number): RGB {
+  const t = clamp01(tint);
+  if (t >= 1) return rgb;
+  const [h, s, l] = rgbToHsl(rgb);
+  return hslToRgb([h, s * t, baseLightness + (l - baseLightness) * t]);
+}
+
+/** Shifts a color's lightness by `shade` (0.1 = 10 points lighter), keeping hue and saturation. */
 export function applyShade(rgb: RGB, shade: number): RGB {
   if (!shade) return rgb;
-  return mix(rgb, shade < 0 ? [0, 0, 0] : [255, 255, 255], Math.min(1, Math.abs(shade)));
+  const [h, s, l] = rgbToHsl(rgb);
+  return hslToRgb([h, s, clamp01(l + shade)]);
 }
 
 export interface BuildOptions {
-  /** 0 = VS Code's gray, 1 = the pure color. */
+  /** Color intensity: 0 = gray, 1 = the pure color. */
   tint: number;
-  /** The gray that tint pulls toward (depends on the light/dark theme). */
-  baseGray: string;
+  /** Lightness offset applied to every area (from the rule), added to each area's own shade. */
+  shade: number;
+  /** Lightness of the gray that tint pulls toward (depends on the light/dark theme). */
+  baseLightness: number;
 }
 
 /** Returns the colors to write for the given base color and areas. */
 export function buildColorCustomizations(rgb: RGB, areas: AreaSpec[], options: BuildOptions): Record<string, string> {
-  const tint = Math.max(0, Math.min(1, options.tint));
-  const tinted = tint >= 1 ? rgb : mix(parseHex(options.baseGray) ?? [31, 31, 31], rgb, tint);
+  const tint = clamp01(options.tint);
+  const tinted = applyTint(rgb, tint, options.baseLightness);
   const out: Record<string, string> = {};
 
-  for (const { area, shade } of areas) {
+  for (const { area, shade: areaShade } of areas) {
+    const shade = options.shade + areaShade;
     const c = applyShade(tinted, shade);
     const bg = toHex(c);
     const light = luminance(c) > 0.4;
