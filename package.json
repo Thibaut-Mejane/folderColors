@@ -3,7 +3,7 @@
   "displayName": "Monorepo Folder Colors",
   "description": "Color VS Code's title bar, status bar and activity bar based on the folder of the active file. See at a glance which project of your monorepo you are in.",
   "version": "0.3.0",
-  "publisher": "local",
+  "publisher": "ThibautMjn",
   "license": "MIT",
   "icon": "images/icon.png",
   "galleryBanner": {
