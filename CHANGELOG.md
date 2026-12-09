@@ -14,6 +14,7 @@ All notable changes to this extension are listed here.
 - A JSON schema for `folder-colors.json`: autocompletion and validation for areas, built-in color names, `tint`, `shade` and `whenNoMatch`.
 - Color swatches in the README tables (built-in colors, tint and shade examples).
 - A realistic example monorepo, with a showcase config and `vivid`, `muted` and `shade` variants, for trying the extension and taking screenshots.
+- Screenshots in the README.
 
 ## 0.2.0
 

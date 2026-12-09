@@ -9,8 +9,7 @@
     "skipLibCheck": true,
     "lib": ["ES2022", "DOM"],
     "types": [],
-    "baseUrl": ".",
-    "paths": { "@acme/ui": ["packages/ui/index.ts"] }
+    "paths": { "@acme/ui": ["./packages/ui/index.ts"] }
   },
   "include": ["apps", "services", "packages", "types"]
 }

@@ -2,10 +2,13 @@
 
 Color VS Code's title bar, status bar and activity bar based on the **folder of the active file**. In a monorepo, one glance tells you which project you are working in.
 
-<!-- Screenshots: add them to images/ and uncomment.
-![Web app in blue, API in red](images/screenshot-vivid.png)
-![Mostly gray UI with "tint": "muted"](images/screenshot-muted.png)
--->
+![apps/admin in vivid deepOrange](images/screenshots/admin-vivid.png)
+
+| `apps/mobile`: purple, `subtle` | `services/api`: red, `muted` | `packages/ui`: green, `subtle` |
+|---|---|---|
+| ![apps/mobile in subtle purple](images/screenshots/mobile-subtle.png) | ![services/api in muted red](images/screenshots/api-muted.png) | ![packages/ui in subtle green](images/screenshots/packages-subtle.png) |
+
+<sub>Screenshots taken with the showcase config of the [example monorepo](example/). The title bar is `darker` and the activity bar `lighter`.</sub>
 
 ## Features
 

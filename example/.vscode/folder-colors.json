@@ -1,30 +1,22 @@
 {
-  // Areas to color: titleBar, statusBar, activityBar, tabs, panelBorder.
-  // An object with a shade changes an area's lightness: "lighter", "darker",
-  // or a number from -1 to 1 (0.05 = 5 points lighter).
+  // Showcase: each project shows a different effect.
   "areas": [
     { "area": "titleBar", "shade": "darker" },
     "statusBar",
-    { "area": "activityBar", "shade": 0.05 }
+    { "area": "activityBar", "shade": "lighter" }
   ],
- 
-  // Color intensity: "muted", "subtle", "vivid" (default), or a number from 0 (gray) to 1.
   "tint": "vivid",
- 
-  // File outside every listed folder: "reset" (original colors) or "keep" (keep the last one)
   "whenNoMatch": "reset",
- 
-  // Your own color names, usable in "color".
   "colors": {
     "brand": "#1e88e5"
   },
- 
   "rules": [
     { "folder": "apps/web",        "color": "brand",      "label": "Web" },
     { "folder": "apps/admin",      "color": "deepOrange", "label": "Admin" },
-    { "folder": "apps/mobile",     "color": "purple",     "label": "Mobile" },
-    { "folder": "services/api",    "color": "red",        "label": "API", "tint": "muted" },
-    { "folder": "services/worker", "color": "teal",       "label": "Worker" },
-    { "folder": "packages/*",      "color": "green",      "label": "Packages" }
+    { "folder": "apps/mobile",     "color": "purple",     "label": "Mobile", "tint": "subtle" },
+    { "folder": "services/api",    "color": "red",        "label": "API",    "tint": "muted" },
+    { "folder": "services/worker", "color": "teal",       "label": "Worker", "tint": "muted", "shade": "lighter" },
+    { "folder": "packages/*",      "color": "green",      "label": "Packages", "tint": "subtle" }
   ]
 }
+ 
