@@ -1,0 +1,61 @@
+{
+  "name": "monorepo-folder-colors",
+  "displayName": "Monorepo Folder Colors",
+  "description": "Change les couleurs de VS Code (barre de titre, barre d'état, barre d'activité) selon le dossier du fichier actif.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "license": "MIT",
+  "engines": { "vscode": "^1.80.0" },
+  "categories": ["Themes", "Other"],
+  "keywords": ["monorepo", "color", "workspace", "titlebar", "statusbar"],
+  "main": "./out/extension.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": {
+    "commands": [
+      { "command": "folderColors.reload", "title": "Folder Colors: Recharger la configuration" },
+      { "command": "folderColors.reset", "title": "Folder Colors: Restaurer les couleurs d'origine" },
+      { "command": "folderColors.openConfig", "title": "Folder Colors: Ouvrir / créer le fichier de configuration" },
+      { "command": "folderColors.toggle", "title": "Folder Colors: Activer / désactiver" }
+    ],
+    "configuration": {
+      "title": "Monorepo Folder Colors",
+      "properties": {
+        "folderColors.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Active le changement de couleur selon le dossier du fichier actif."
+        },
+        "folderColors.configFile": {
+          "type": "string",
+          "default": ".vscode/folder-colors.json",
+          "description": "Chemin (relatif à la racine du workspace) du fichier JSON de configuration."
+        },
+        "folderColors.rules": {
+          "type": "array",
+          "default": [],
+          "description": "Règles utilisées si le fichier JSON est absent. Même format que la clé \"rules\" du fichier.",
+          "items": {
+            "type": "object",
+            "required": ["folder", "color"],
+            "properties": {
+              "folder": { "type": "string", "description": "Chemin relatif ou glob (ex: apps/web, packages/*-api, **/backend)." },
+              "color": { "type": "string", "description": "Couleur hexadécimale (#RGB ou #RRGGBB)." },
+              "label": { "type": "string", "description": "Nom affiché dans la barre d'état." }
+            }
+          }
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc -p .",
+    "watch": "tsc -watch -p .",
+    "package": "vsce package --allow-missing-repository"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "~1.80.0",
+    "@vscode/vsce": "^3.0.0",
+    "typescript": "^5.4.0"
+  }
+}

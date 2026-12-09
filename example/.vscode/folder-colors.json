@@ -1,0 +1,16 @@
+{
+  // Zones colorées : titleBar, statusBar, activityBar, tabs, panelBorder
+  "areas": ["titleBar", "statusBar", "activityBar"],
+
+  // Fichier hors de tout dossier listé : "reset" (couleurs d'origine) ou "keep" (garder la dernière)
+  "whenNoMatch": "reset",
+
+  "rules": [
+    { "folder": "apps/web",        "color": "#1e88e5", "label": "Web" },
+    { "folder": "apps/admin",      "color": "#f4511e", "label": "Admin" },
+    { "folder": "apps/mobile",     "color": "#8e24aa", "label": "Mobile" },
+    { "folder": "services/api",    "color": "#e53935", "label": "API" },
+    { "folder": "services/worker", "color": "#00897b", "label": "Worker" },
+    { "folder": "packages/*",      "color": "#43a047", "label": "Packages" }
+  ]
+}
