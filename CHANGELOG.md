@@ -12,6 +12,7 @@ All notable changes to this extension are listed here.
 - `shade` can also be set on a rule; it is added to each area's own shade.
 - `folder-colors.json` is recognized as JSON with comments, so comments and trailing commas no longer show errors.
 - A JSON schema for `folder-colors.json`: autocompletion and validation for areas, built-in color names, `tint`, `shade` and `whenNoMatch`.
+- Color swatches in the README tables (built-in colors, tint and shade examples).
 
 ## 0.2.0
 

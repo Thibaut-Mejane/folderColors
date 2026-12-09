@@ -79,32 +79,32 @@ A short form is accepted too:
 
 ### Built-in colors
 
-| Name | Color | Name | Color |
-|---|---|---|---|
-| `red` | `#e53935` | `lightGreen` | `#7cb342` |
-| `pink` | `#d81b60` | `lime` | `#c0ca33` |
-| `purple` | `#8e24aa` | `yellow` | `#fdd835` |
-| `deepPurple` | `#5e35b1` | `amber` | `#ffb300` |
-| `indigo` | `#3949ab` | `orange` | `#fb8c00` |
-| `blue` | `#1e88e5` | `deepOrange` | `#f4511e` |
-| `lightBlue` | `#039be5` | `brown` | `#6d4c41` |
-| `cyan` | `#00acc1` | `gray` / `grey` | `#757575` |
-| `teal` | `#00897b` | `blueGray` | `#546e7a` |
-| `green` | `#43a047` | | |
+| Name | | Color | Name | | Color |
+|---|---|---|---|---|---|
+| `red` | ![#e53935](images/swatches/e53935.png) | `#e53935` | `lightGreen` | ![#7cb342](images/swatches/7cb342.png) | `#7cb342` |
+| `pink` | ![#d81b60](images/swatches/d81b60.png) | `#d81b60` | `lime` | ![#c0ca33](images/swatches/c0ca33.png) | `#c0ca33` |
+| `purple` | ![#8e24aa](images/swatches/8e24aa.png) | `#8e24aa` | `yellow` | ![#fdd835](images/swatches/fdd835.png) | `#fdd835` |
+| `deepPurple` | ![#5e35b1](images/swatches/5e35b1.png) | `#5e35b1` | `amber` | ![#ffb300](images/swatches/ffb300.png) | `#ffb300` |
+| `indigo` | ![#3949ab](images/swatches/3949ab.png) | `#3949ab` | `orange` | ![#fb8c00](images/swatches/fb8c00.png) | `#fb8c00` |
+| `blue` | ![#1e88e5](images/swatches/1e88e5.png) | `#1e88e5` | `deepOrange` | ![#f4511e](images/swatches/f4511e.png) | `#f4511e` |
+| `lightBlue` | ![#039be5](images/swatches/039be5.png) | `#039be5` | `brown` | ![#6d4c41](images/swatches/6d4c41.png) | `#6d4c41` |
+| `cyan` | ![#00acc1](images/swatches/00acc1.png) | `#00acc1` | `gray` / `grey` | ![#757575](images/swatches/757575.png) | `#757575` |
+| `teal` | ![#00897b](images/swatches/00897b.png) | `#00897b` | `blueGray` | ![#546e7a](images/swatches/546e7a.png) | `#546e7a` |
+| `green` | ![#43a047](images/swatches/43a047.png) | `#43a047` | | | |
 
 Names are case-insensitive and ignore spaces, dashes and underscores: `deepPurple`, `deep-purple` and `Deep Purple` are the same.
 
 ### Tint and shade
 
-For `#ebeb34` (yellow) on a dark theme:
+For `#ebeb34` ![#ebeb34](images/swatches/ebeb34.png) (yellow) on a dark theme:
 
-| Setting | Result |
-|---|---|
-| `"tint": "vivid"` | `#ebeb34` |
-| `"tint": "subtle"` | `#656543` |
-| `"tint": "muted"` | `#4b4b42` |
-| `"tint": "muted"` + `"shade": "lighter"` | `#666659` |
-| `"tint": "muted"` + `"shade": "darker"` | `#30302a` |
+| Setting | | Result |
+|---|---|---|
+| `"tint": "vivid"` | ![#ebeb34](images/swatches/ebeb34.png) | `#ebeb34` |
+| `"tint": "subtle"` | ![#656543](images/swatches/656543.png) | `#656543` |
+| `"tint": "muted"` | ![#4b4b42](images/swatches/4b4b42.png) | `#4b4b42` |
+| `"tint": "muted"` + `"shade": "lighter"` | ![#666659](images/swatches/666659.png) | `#666659` |
+| `"tint": "muted"` + `"shade": "darker"` | ![#30302a](images/swatches/30302a.png) | `#30302a` |
 
 ## Commands
 
